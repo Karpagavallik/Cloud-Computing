@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Results - Text Analysis Service</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main>
+    <p><a href="/">&larr; Analyse more files</a></p>
+    <h1>Results</h1>
+
+    <section class="card timing">
+      <div><span>{{ timing.files }}</span>files</div>
+      <div><span>{{ timing.parallel_seconds }}s</span>parallel time</div>
+      <div><span>{{ timing.sum_of_file_seconds }}s</span>sum of per-file times</div>
+      <div><span>{{ timing.speedup }}&times;</span>speed-up</div>
+    </section>
+
+    {% if 'lengths' in chosen %}
+    <section class="card">
+      <h2>Comparison: sentence length (words)</h2>
+      <table>
+        <tr><th>File</th><th>Sentences</th><th>Mean</th><th>Median</th><th>Std dev</th><th>Time (s)</th></tr>
+        {% for r in results %}
+        <tr>
+          <td>{{ r.filename }}</td>
+          {% if r.error %}
+            <td colspan="4" class="error">{{ r.error }}</td>
+          {% else %}
+            {% set s = r.results.lengths %}
+            <td>{{ s.sentence_count }}</td><td>{{ s.mean }}</td><td>{{ s.median }}</td><td>{{ s.std_dev }}</td>
+          {% endif %}
+          <td>{{ r.seconds }}</td>
+        </tr>
+        {% endfor %}
+      </table>
+    </section>
+    {% endif %}
+
+    {% if shared %}
+    <section class="card">
+      <h2>Words in the top 50 of every file</h2>
+      <p>{{ shared | join(', ') }}</p>
+    </section>
+    {% endif %}
+
+    {% for r in results %}
+    <section class="card">
+      <h2>{{ r.filename }} <small>({{ r.seconds }}s)</small></h2>
+      {% if r.error %}<p class="error">Failed: {{ r.error }}</p>{% endif %}
+      <div class="grid">
+        {% if r.results.words %}
+        <div>
+          <h3>{{ analyses.words }}</h3>
+          <ol>{% for w, c in r.results.words %}<li>{{ w }} <small>{{ c }}</small></li>{% endfor %}</ol>
+        </div>
+        {% endif %}
+        {% if r.results.starts %}
+        <div>
+          <h3>{{ analyses.starts }}</h3>
+          <ol>{% for w, c in r.results.starts %}<li>{{ w }} <small>{{ c }}</small></li>{% endfor %}</ol>
+        </div>
+        {% endif %}
+      </div>
+    </section>
+    {% endfor %}
+  </main>
+</body>
+</html>

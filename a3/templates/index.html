@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Text Analysis Service</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main>
+    <h1>Text Analysis Service</h1>
+    <p class="sub">Upload one or more .txt files. Each file is analysed in parallel by a Google Cloud Run function.</p>
+
+    {% if message %}<p class="error">{{ message }}</p>{% endif %}
+
+    <form action="/analyse" method="post" enctype="multipart/form-data" class="card">
+      <label class="label">1. Choose text files</label>
+      <input type="file" name="files" accept=".txt" multiple required>
+
+      <label class="label">2. Choose analyses</label>
+      {% for key, name in analyses.items() %}
+        <label class="check"><input type="checkbox" name="analyses" value="{{ key }}" checked> {{ name }}</label>
+      {% endfor %}
+
+      <button type="submit">Analyse</button>
+    </form>
+  </main>
+</body>
+</html>
