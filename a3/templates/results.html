@@ -15,16 +15,19 @@
       <div><span>{{ timing.parallel_seconds }}s</span>parallel time</div>
       <div><span>{{ timing.sum_of_file_seconds }}s</span>sum of per-file times</div>
       <div><span>{{ timing.speedup }}&times;</span>speed-up</div>
+      <div><span>{{ timing.analysed }}</span>analysed</div>
+      <div><span>{{ timing.cache_hits }}</span>from cache</div>
     </section>
 
     {% if 'lengths' in chosen %}
     <section class="card">
       <h2>Comparison: sentence length (words)</h2>
       <table>
-        <tr><th>File</th><th>Sentences</th><th>Mean</th><th>Median</th><th>Std dev</th><th>Time (s)</th></tr>
+        <tr><th>File</th><th>Status</th><th>Sentences</th><th>Mean</th><th>Median</th><th>Std dev</th><th>Time (s)</th></tr>
         {% for r in results %}
         <tr>
           <td>{{ r.filename }}</td>
+          <td>{% if r.cached %}<span class="badge hit">cached</span>{% elif r.cached == false %}<span class="badge miss">analysed</span>{% endif %}</td>
           {% if r.error %}
             <td colspan="4" class="error">{{ r.error }}</td>
           {% else %}
@@ -47,7 +50,9 @@
 
     {% for r in results %}
     <section class="card">
-      <h2>{{ r.filename }} <small>({{ r.seconds }}s)</small></h2>
+      <h2>{{ r.filename }} <small>({{ r.seconds }}s)</small>
+        {% if r.cached %}<span class="badge hit">cached result used</span>{% elif r.cached == false %}<span class="badge miss">analysis performed</span>{% endif %}</h2>
+      <p class="hash">SHA-256: {{ r.sha256 }}{% if r.function_ms is not none %} &middot; function time {{ r.function_ms }} ms{% endif %}{% if r.duplicate_of %} &middot; same content as {{ r.duplicate_of }}{% endif %}</p>
       {% if r.error %}<p class="error">Failed: {{ r.error }}</p>{% endif %}
       <div class="grid">
         {% if r.results.words %}

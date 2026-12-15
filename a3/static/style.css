@@ -14,3 +14,8 @@ th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid #eceef2; 
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
 ol { columns: 2; margin: 0; padding-left: 22px; }
 small { color: #7a8294; }
+.badge { font-size: 13px; font-weight: 600; padding: 3px 9px; border-radius: 999px; vertical-align: middle; margin-left: 8px; }
+.hit { background: #e6f4ea; color: #137333; }
+.miss { background: #fef7e0; color: #a05a00; }
+.hash { font-family: ui-monospace, monospace; font-size: 12px; color: #7a8294; word-break: break-all; margin-top: -6px; }
+.timing { flex-wrap: wrap; }

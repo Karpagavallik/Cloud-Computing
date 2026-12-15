@@ -18,6 +18,7 @@ Run locally:
     -> open http://127.0.0.1:8080
 """
 
+import hashlib
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -49,28 +50,56 @@ def analyse_one(filename, data, chosen):
             timeout=120,
         )
         resp.raise_for_status()
-        result = resp.json()["results"]
-        error = None
+        body = resp.json()
+        result, cached, error = body["results"], body.get("cached"), None
+        function_ms = body.get("elapsed_ms")
     except Exception as exc:                     # keep going if one file fails
-        result, error = {}, str(exc)
+        result, cached, error, function_ms = {}, None, str(exc), None
     return {"filename": filename, "results": result, "error": error,
+            "cached": cached, "function_ms": function_ms,
             "seconds": round(time.perf_counter() - start, 2)}
 
 
 def analyse_many(files, chosen):
-    """Send ALL files in parallel and return results in upload order."""
+    """Send all UNIQUE files in parallel and return results in upload order.
+
+    A4: files are hashed here too, so if the same content is uploaded twice
+    in one batch (even under different names) it is only sent once; the
+    copy reuses that result. Otherwise both copies would miss the cache at
+    the same moment and be analysed twice.
+    """
     start = time.perf_counter()
-    workers = min(MAX_WORKERS, len(files))
+    hashes = [hashlib.sha256(data).hexdigest() for _, data in files]
+    first_index = {}
+    for i, h in enumerate(hashes):
+        first_index.setdefault(h, i)
+    unique = sorted(first_index.values())
+
+    workers = min(MAX_WORKERS, len(unique))
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        futures = [pool.submit(analyse_one, name, data, chosen)
-                   for name, data in files]
-        results = [f.result() for f in futures]
+        futures = {i: pool.submit(analyse_one, files[i][0], files[i][1], chosen)
+                   for i in unique}
+        done = {i: f.result() for i, f in futures.items()}
+
+    results = []
+    for i, (name, _) in enumerate(files):
+        first = first_index[hashes[i]]
+        if i == first:
+            r = done[i]
+        else:                                     # duplicate inside this batch
+            r = dict(done[first], filename=name, cached=True, seconds=0.0,
+                     duplicate_of=files[first][0])
+        r["sha256"] = hashes[i]
+        results.append(r)
+
     wall = round(time.perf_counter() - start, 2)
-    sequential = round(sum(r["seconds"] for r in results), 2)
+    sequential = round(sum(done[i]["seconds"] for i in unique), 2)
     return results, {"files": len(files), "workers": workers,
                      "parallel_seconds": wall,
                      "sum_of_file_seconds": sequential,
-                     "speedup": round(sequential / wall, 1) if wall else None}
+                     "speedup": round(sequential / wall, 1) if wall else None,
+                     "cache_hits": sum(1 for r in results if r["cached"]),
+                     "analysed": sum(1 for r in results if r["cached"] is False)}
 
 
 def shared_top_words(results, n=10):
@@ -93,6 +122,10 @@ def index():
 def analyse():
     chosen = [a for a in request.form.getlist("analyses") if a in ANALYSES]
     uploads = [f for f in request.files.getlist("files") if f.filename]
+    rejected = [f.filename for f in uploads if not f.filename.lower().endswith(".txt")]
+    if rejected:
+        return render_template("index.html", analyses=ANALYSES,
+                               message=f"Only .txt files are allowed. Rejected: {', '.join(rejected)}")
     if not uploads:
         return render_template("index.html", analyses=ANALYSES,
                                message="Please choose at least one .txt file.")
