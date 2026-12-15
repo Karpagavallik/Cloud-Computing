@@ -1,0 +1,62 @@
+[
+  {
+    "name": "sha256",
+    "type": "STRING",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "original_filename",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "filenames",
+    "type": "STRING",
+    "mode": "REPEATED"
+  },
+  {
+    "name": "size_bytes",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "sentence_count",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "mean_sentence_length",
+    "type": "FLOAT",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "median_sentence_length",
+    "type": "FLOAT",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "std_dev_sentence_length",
+    "type": "FLOAT",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "hit_count",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "created_at",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "last_seen",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "loaded_at",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE"
+  }
+]

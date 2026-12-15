@@ -20,15 +20,19 @@ Schema transformation (Firestore document  ->  BigQuery tables)
 """
 
 import datetime as dt
+import os
 import uuid
 
 import functions_framework
 from flask import jsonify
+from google.api_core.exceptions import NotFound
 from google.cloud import bigquery, firestore
 from google.cloud.firestore_v1.base_query import FieldFilter
 
-DATASET = "text_analysis"
-LOCATION = "europe-west2"
+# Set by Terraform (A6); defaults match the manually created setup
+DATASET = os.environ.get("BQ_DATASET", "text_analysis")
+LOCATION = os.environ.get("BQ_LOCATION", "europe-west2")
+FIRESTORE_DATABASE = os.environ.get("FIRESTORE_DATABASE", "(default)")
 EPOCH = dt.datetime(1970, 1, 1, tzinfo=dt.timezone.utc)
 
 # ---------------------------------------------------------------------------
@@ -118,9 +122,12 @@ def table_id(bq, name):
 
 def ensure_tables(bq):
     """Create the dataset and tables if they do not exist yet (safe to re-run)."""
-    ds = bigquery.Dataset(f"{bq.project}.{DATASET}")
-    ds.location = LOCATION
-    bq.create_dataset(ds, exists_ok=True)
+    try:                                   # with Terraform the dataset already exists,
+        bq.get_dataset(f"{bq.project}.{DATASET}")   # and the pipeline's service account
+    except NotFound:                       # is not allowed to create datasets
+        ds = bigquery.Dataset(f"{bq.project}.{DATASET}")
+        ds.location = LOCATION
+        bq.create_dataset(ds)
     for name, schema in SCHEMAS.items():
         bq.create_table(bigquery.Table(table_id(bq, name), schema=schema), exists_ok=True)
 
@@ -149,7 +156,8 @@ def last_successful_run(bq):
 # The pipeline
 # ---------------------------------------------------------------------------
 def run_pipeline(trigger):
-    db, bq = firestore.Client(), bigquery.Client()
+    db = firestore.Client(database=FIRESTORE_DATABASE)
+    bq = bigquery.Client()
     ensure_tables(bq)
 
     run_id = str(uuid.uuid4())

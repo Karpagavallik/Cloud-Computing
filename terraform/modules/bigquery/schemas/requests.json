@@ -1,0 +1,32 @@
+[
+  {
+    "name": "request_id",
+    "type": "STRING",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "sha256",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "filename",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "cached",
+    "type": "BOOLEAN",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "elapsed_ms",
+    "type": "FLOAT",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "requested_at",
+    "type": "TIMESTAMP",
+    "mode": "NULLABLE"
+  }
+]

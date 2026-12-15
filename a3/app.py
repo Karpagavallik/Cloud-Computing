@@ -37,7 +37,7 @@ FUNCTION_URL = os.environ.get(
     "https://europe-west2-cloud-computing-cw-517720.cloudfunctions.net/analyse-text",
 )
 PROJECT_ID = os.environ.get("PROJECT_ID", "cloud-computing-cw-517720")
-DATASET = "text_analysis"
+DATASET = os.environ.get("BQ_DATASET", "text_analysis")
 ANALYSES = {"words": "Top 50 words", "starts": "Top 30 sentence starts",
             "lengths": "Sentence length stats"}
 MAX_WORKERS = 16          # max files sent to the cloud at the same time

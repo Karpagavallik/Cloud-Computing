@@ -33,6 +33,8 @@ ANALYSES = {
     "starts": sentence_start_words,
     "lengths": sentence_length_stats,
 }
+# Set by Terraform (A6); defaults match the manually created setup
+FIRESTORE_DATABASE = os.environ.get("FIRESTORE_DATABASE", "(default)")
 CACHE_COLLECTION = "analyses"
 LOG_COLLECTION = "requests"
 
@@ -43,7 +45,7 @@ def get_db():
     """Create the Firestore client once per instance and reuse it."""
     global _db
     if _db is None:
-        _db = firestore.Client()
+        _db = firestore.Client(database=FIRESTORE_DATABASE)
     return _db
 
 

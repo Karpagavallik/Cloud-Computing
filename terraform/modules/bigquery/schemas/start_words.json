@@ -1,0 +1,22 @@
+[
+  {
+    "name": "sha256",
+    "type": "STRING",
+    "mode": "REQUIRED"
+  },
+  {
+    "name": "rank",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "word",
+    "type": "STRING",
+    "mode": "NULLABLE"
+  },
+  {
+    "name": "count",
+    "type": "INTEGER",
+    "mode": "NULLABLE"
+  }
+]
