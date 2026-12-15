@@ -26,11 +26,18 @@ from concurrent.futures import ThreadPoolExecutor
 import requests
 from flask import Flask, render_template, request
 
+try:                                   # only needed for the A5 report page
+    from google.cloud import bigquery
+except ImportError:                    # app still works for A3/A4 without it
+    bigquery = None
+
 # URL of the A2 Cloud Function (can be overridden with an environment variable)
 FUNCTION_URL = os.environ.get(
     "FUNCTION_URL",
     "https://europe-west2-cloud-computing-cw-517720.cloudfunctions.net/analyse-text",
 )
+PROJECT_ID = os.environ.get("PROJECT_ID", "cloud-computing-cw-517720")
+DATASET = "text_analysis"
 ANALYSES = {"words": "Top 50 words", "starts": "Top 30 sentence starts",
             "lengths": "Sentence length stats"}
 MAX_WORKERS = 16          # max files sent to the cloud at the same time
@@ -136,6 +143,72 @@ def analyse():
     return render_template("results.html", results=results, timing=timing,
                            chosen=chosen, analyses=ANALYSES,
                            shared=shared_top_words(results))
+
+
+# ---------------------------------------------------------------------------
+# A5: reporting page - queries the BigQuery data warehouse directly
+# ---------------------------------------------------------------------------
+def report_queries():
+    t = lambda name: f"`{PROJECT_ID}.{DATASET}.{name}`"
+    return {
+        "totals": f"""
+            SELECT
+              (SELECT COUNT(*) FROM {t('file_analyses')}) AS files,
+              COUNT(*) AS requests,
+              COUNTIF(cached) AS hits,
+              COUNTIF(NOT cached) AS misses,
+              ROUND(100 * SAFE_DIVIDE(COUNTIF(cached), COUNT(*)), 1) AS hit_rate,
+              ROUND(AVG(IF(cached, elapsed_ms, NULL)), 1) AS avg_hit_ms,
+              ROUND(AVG(IF(NOT cached, elapsed_ms, NULL)), 1) AS avg_miss_ms
+            FROM {t('requests')}""",
+        "top_words": f"""
+            SELECT word, SUM(count) AS total, COUNT(DISTINCT sha256) AS files
+            FROM {t('word_counts')} GROUP BY word ORDER BY total DESC LIMIT 15""",
+        "top_starts": f"""
+            SELECT word, SUM(count) AS total
+            FROM {t('start_words')} GROUP BY word ORDER BY total DESC LIMIT 10""",
+        "corpus_lengths": f"""
+            SELECT
+              ROUND(SUM(mean_sentence_length * sentence_count) / SUM(sentence_count), 2) AS weighted_mean,
+              ROUND(APPROX_QUANTILES(mean_sentence_length, 2)[OFFSET(1)], 2) AS median_of_means,
+              SUM(sentence_count) AS sentences
+            FROM {t('file_analyses')}""",
+        "per_file": f"""
+            SELECT original_filename, sentence_count, mean_sentence_length,
+                   median_sentence_length, std_dev_sentence_length, hit_count
+            FROM {t('file_analyses')} ORDER BY mean_sentence_length DESC""",
+        "per_day": f"""
+            SELECT DATE(requested_at) AS day, COUNT(*) AS requests,
+                   COUNTIF(cached) AS hits, COUNTIF(NOT cached) AS misses
+            FROM {t('requests')} GROUP BY day ORDER BY day DESC LIMIT 14""",
+        "runs": f"""
+            SELECT trigger, status, finished_at, files_loaded, new_files,
+                   requests_loaded, error
+            FROM {t('pipeline_runs')} ORDER BY finished_at DESC LIMIT 8""",
+    }
+
+
+def run_report():
+    """Run every report query against BigQuery in parallel."""
+    client = bigquery.Client(project=PROJECT_ID)
+    queries = report_queries()
+    with ThreadPoolExecutor(max_workers=len(queries)) as pool:
+        jobs = {k: pool.submit(lambda q: [dict(r) for r in client.query(q).result()], q)
+                for k, q in queries.items()}
+        return {k: j.result() for k, j in jobs.items()}
+
+
+@app.route("/report")
+def report():
+    if bigquery is None:
+        return render_template("report.html", error="Install google-cloud-bigquery first.")
+    start = time.perf_counter()
+    try:
+        data = run_report()
+    except Exception as exc:
+        return render_template("report.html", error=str(exc))
+    return render_template("report.html", d=data, error=None,
+                           seconds=round(time.perf_counter() - start, 2))
 
 
 if __name__ == "__main__":

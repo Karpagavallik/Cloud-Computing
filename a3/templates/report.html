@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Report - Text Analysis Service</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main>
+    <p><a href="/">&larr; Analyse files</a></p>
+    <h1>Warehouse report</h1>
+    <p class="sub">Live summary statistics queried from BigQuery{% if seconds %} in {{ seconds }}s{% endif %}.</p>
+
+    {% if error %}
+      <p class="error card">Could not query BigQuery: {{ error }}</p>
+    {% else %}
+    {% set t = d.totals[0] %}
+    {% set c = d.corpus_lengths[0] %}
+
+    <section class="card timing">
+      <div><span>{{ t.files }}</span>unique files</div>
+      <div><span>{{ t.requests }}</span>requests</div>
+      <div><span>{{ t.hits }} / {{ t.misses }}</span>cache hits / analysed</div>
+      <div><span>{{ t.hit_rate }}%</span>cache hit rate</div>
+      <div><span>{{ t.avg_hit_ms }} / {{ t.avg_miss_ms }}</span>avg ms hit / analysed</div>
+    </section>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Top words across all files</h2>
+        <table>
+          <tr><th>#</th><th>Word</th><th>Total</th><th>In files</th></tr>
+          {% for r in d.top_words %}
+          <tr><td>{{ loop.index }}</td><td>{{ r.word }}</td><td>{{ r.total }}</td><td>{{ r.files }}</td></tr>
+          {% endfor %}
+        </table>
+      </section>
+      <section class="card">
+        <h2>Top sentence starts</h2>
+        <table>
+          <tr><th>#</th><th>Word</th><th>Total</th></tr>
+          {% for r in d.top_starts %}
+          <tr><td>{{ loop.index }}</td><td>{{ r.word }}</td><td>{{ r.total }}</td></tr>
+          {% endfor %}
+        </table>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Sentence length across the corpus</h2>
+      <p>{{ c.sentences }} sentences &middot; weighted mean <b>{{ c.weighted_mean }}</b> words
+         &middot; median of file means <b>{{ c.median_of_means }}</b> words</p>
+      <table>
+        <tr><th>File</th><th>Sentences</th><th>Mean</th><th>Median</th><th>Std dev</th><th>Cache hits</th></tr>
+        {% for r in d.per_file %}
+        <tr><td>{{ r.original_filename }}</td><td>{{ r.sentence_count }}</td>
+            <td>{{ r.mean_sentence_length }}</td><td>{{ r.median_sentence_length }}</td>
+            <td>{{ r.std_dev_sentence_length }}</td><td>{{ r.hit_count }}</td></tr>
+        {% endfor %}
+      </table>
+    </section>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Requests per day</h2>
+        <table>
+          <tr><th>Day</th><th>Requests</th><th>Hits</th><th>Analysed</th></tr>
+          {% for r in d.per_day %}
+          <tr><td>{{ r.day }}</td><td>{{ r.requests }}</td><td>{{ r.hits }}</td><td>{{ r.misses }}</td></tr>
+          {% endfor %}
+        </table>
+      </section>
+      <section class="card">
+        <h2>Recent pipeline runs</h2>
+        <table>
+          <tr><th>Finished (UTC)</th><th>Trigger</th><th>Status</th><th>Files</th><th>Requests</th></tr>
+          {% for r in d.runs %}
+          <tr><td>{{ r.finished_at.strftime('%d %b %H:%M') if r.finished_at else '' }}</td>
+              <td>{{ r.trigger }}</td>
+              <td {% if r.status != 'success' %}class="error" title="{{ r.error }}"{% endif %}>{{ r.status }}</td>
+              <td>{{ r.files_loaded }}</td><td>{{ r.requests_loaded }}</td></tr>
+          {% endfor %}
+        </table>
+      </section>
+    </div>
+    {% endif %}
+  </main>
+</body>
+</html>
